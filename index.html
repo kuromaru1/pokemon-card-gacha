@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e53935">
+<title>ポケモンカード ランダムガチャ</title>
+<style>
+:root{color-scheme:light;--red:#e53935;--ink:#202124;--muted:#687078;--line:#e7e7e7}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(160deg,#fff7f7,#f4f6fb 55%,#fff);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);min-height:100vh}
+main{width:min(680px,100%);margin:auto;padding:28px 18px 42px}
+header{text-align:center;margin:10px 0 24px}
+.logo{display:inline-grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--red);color:#fff;font-size:30px;box-shadow:0 5px 18px #e5393540}
+h1{font-size:clamp(25px,6vw,34px);margin:12px 0 6px;letter-spacing:.02em}
+.sub{color:var(--muted);font-size:14px;margin:0}
+.panel{background:#fff;border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 12px 34px #1720330d}
+.cardarea{min-height:310px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#cardImage{display:none;width:min(270px,75%);max-height:390px;object-fit:contain;filter:drop-shadow(0 9px 12px #0002);margin:4px auto 15px}
+#placeholder{font-size:15px;color:var(--muted);padding:60px 10px}
+#cardName{font-size:23px;font-weight:800;margin:8px 0 5px}
+.meta{font-size:13px;color:var(--muted);line-height:1.8}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+button{border:0;border-radius:14px;padding:15px 18px;font-size:16px;font-weight:750;cursor:pointer}
+#draw{background:var(--red);color:#fff;flex:1;box-shadow:0 5px 14px #e5393530}
+#draw:disabled{opacity:.55;cursor:wait}
+#share{background:#f0f2f5;color:#30343a}
+.note{font-size:12px;line-height:1.7;color:var(--muted);margin:16px 2px 0}
+.status{text-align:center;font-size:13px;color:var(--muted);min-height:22px;margin-top:12px;overflow-wrap:anywhere}
+a{color:#b42318;text-decoration:none;font-weight:700}
+footer{text-align:center;font-size:11px;color:#818891;margin-top:22px;line-height:1.7}
+@media(max-width:420px){main{padding:20px 13px 30px}.panel{padding:15px}.cardarea{min-height:280px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="logo">ポ</div>
+  <h1>ポケモンカード<br>ランダムガチャ</h1>
+  <p class="sub">たくさんのカードから、今日の1枚を引いてみよう！</p>
+</header>
+<section class="panel">
+  <div class="cardarea">
+    <div id="placeholder">カードデータを読み込んでいます…</div>
+    <img id="cardImage" alt="ランダムで選ばれたポケモンカード">
+    <div id="cardName"></div>
+    <div class="meta" id="cardMeta"></div>
+    <div class="meta" id="cardLink"></div>
+  </div>
+  <div class="actions">
+    <button id="draw" disabled>🎴 カードを引く</button>
+    <button id="share" type="button">𝕏 シェア</button>
+  </div>
+  <div class="status" id="status">カード一覧を取得中…</div>
+</section>
+<p class="note">※カード情報はTCGdexの英語版データベースから取得しています。そのためカード名・収録内容は日本語版と異なる場合があります。カード画像・情報の権利は各権利者に帰属します。</p>
+<footer>
+  Data: <a href="https://www.tcgdex.dev/" target="_blank" rel="noopener">TCGdex API</a> ／
+  <a href="https://www.pokemon-card.com/card-search/" target="_blank" rel="noopener">ポケモンカード公式カード検索</a><br>
+  非公式ファンツールです。株式会社ポケモン等の公式サービスではありません。
+</footer>
+</main>
+<script>
+const API = "https://api.tcgdex.net/v2/en";
+let cards = [];
+let lastId = "";
+let current = null;
+const $ = id => document.getElementById(id);
+const image = $("cardImage");
+function setStatus(s){$("status").textContent=s;}
+function showError(message){
+  $("placeholder").style.display="block";
+  $("placeholder").textContent="カードデータを読み込めませんでした。通信環境を確認して、ページを再読み込みしてください。";
+  setStatus(message);
+}
+function pickCard(){
+  if(!cards.length) return;
+  let card;
+  if(cards.length === 1) card = cards[0];
+  else {
+    do { card = cards[Math.floor(Math.random()*cards.length)]; }
+    while(card.id === lastId);
+  }
+  lastId = card.id;
+  current = card;
+  $("placeholder").style.display="none";
+  image.style.display="none";
+  image.onerror = () => {
+    image.style.display="none";
+    setStatus("カード情報は取得できましたが、このカードの画像はありません。もう一度引いてみてください。");
+  };
+  if(card.image){
+    image.src = card.image + "/high.webp";
+    image.style.display="block";
+  }
+  $("cardName").textContent = card.name || "カード名不明";
+  $("cardMeta").textContent = `カード番号：${card.localId || "不明"}　｜　ID：${card.id}`;
+  $("cardLink").innerHTML = `<a href="https://www.pokemon-card.com/card-search/" target="_blank" rel="noopener">公式カード検索 ↗</a>　<a href="https://www.tcgdex.net/" target="_blank" rel="noopener">TCGdex ↗</a>`;
+  setStatus(`全 ${cards.length.toLocaleString("ja-JP")} 件から抽選（英語版データ）`);
+}
+async function init(){
+  try{
+    const res = await fetch(API + "/cards");
+    if(!res.ok) throw new Error("API response " + res.status);
+    const data = await res.json();
+    if(!Array.isArray(data)) throw new Error("カード一覧の形式が違います");
+    cards = data.filter(c => c && c.id && c.name);
+    if(!cards.length) throw new Error("カードデータが0件でした");
+    $("draw").disabled = false;
+    pickCard();
+  }catch(e){
+    showError("データ取得エラー：" + e.message);
+  }
+}
+$("draw").addEventListener("click", pickCard);
+$("share").addEventListener("click", async ()=>{
+  const text = current ? `ポケモンカード ランダムガチャ\n今日の1枚：${current.name}\n${location.href}` : `ポケモンカード ランダムガチャ\n${location.href}`;
+  if(navigator.share){
+    try{await navigator.share({title:"ポケモンカード ランダムガチャ",text});}catch(e){}
+  }else if(navigator.clipboard){
+    try{await navigator.clipboard.writeText(text);setStatus("シェア文をコピーしました");}catch(e){setStatus("コピーできませんでした");}
+  }else{setStatus("このブラウザではシェア機能を利用できません");}
+});
+init();
+</script>
+</body>
+</html>
